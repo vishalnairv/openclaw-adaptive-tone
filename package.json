@@ -7,7 +7,15 @@
   "author": "Akash",
   "keywords": ["openclaw", "openclaw-plugin", "tone", "persona"],
   "openclaw": {
-    "extensions": ["./index.ts"]
+    "extensions": ["./index.ts"],
+    "compat": {
+      "pluginApi": ">=2026.5.0",
+      "minGatewayVersion": "2026.5.0"
+    },
+    "build": {
+      "openclawVersion": "2026.5.25",
+      "pluginSdkVersion": "2026.5.25"
+    }
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
