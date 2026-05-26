@@ -44,6 +44,15 @@
           "phrases": { "type": "array", "items": { "type": "string" } }
         }
       },
+      "weather": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "latitude": { "type": "number" },
+          "longitude": { "type": "number" }
+        }
+      },
       "guidanceOverrides": {
         "type": "object",
         "additionalProperties": { "type": "string" },
@@ -102,6 +111,18 @@
     "wellbeing.phrases": {
       "label": "Wellbeing phrases",
       "help": "Lower-cased phrases that trigger the gentler tone. Only explicit, user-volunteered statements are matched."
+    },
+    "weather.enabled": {
+      "label": "Weather-aware tone",
+      "help": "Adapt tone according to local weather conditions (rainy, sunny, hot, cold)."
+    },
+    "weather.latitude": {
+      "label": "Latitude",
+      "help": "Latitude for weather reports. Defaults to Berlin (52.52)."
+    },
+    "weather.longitude": {
+      "label": "Longitude",
+      "help": "Longitude for weather reports. Defaults to Berlin (13.41)."
     },
     "guidanceOverrides": {
       "label": "Custom tone text",

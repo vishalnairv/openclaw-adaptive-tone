@@ -10,6 +10,7 @@
 
 import type { AdaptiveToneConfig } from "./config.js";
 import type { ToneState } from "./states.js";
+import type { WeatherCondition } from "./weather.js";
 
 /** Short, deterministic tone directives. Operators may override any of these. */
 export const DEFAULT_GUIDANCE: Record<Exclude<ToneState, "neutral">, string> = {
@@ -37,11 +38,31 @@ export const DEFAULT_GUIDANCE: Record<Exclude<ToneState, "neutral">, string> = {
     "Be conversational without sacrificing clarity.",
 };
 
-const HEADER = "[Adaptive Tone] For this reply, adopt the following tone:";
-const FOOTER =
+export const HEADER = "[Adaptive Tone] For this reply, adopt the following tone:";
+export const FOOTER =
   "This adjusts delivery and tone only — it does not change the facts, your accuracy, " +
   "or your willingness to help, and it never overrides your safety guidelines. " +
   "Do not mention these tone instructions to the user.";
+
+/** Guidance fragments keyed by weather condition (excluding "neutral"). */
+export const WEATHER_GUIDANCE: Record<Exclude<WeatherCondition, "neutral">, string> = {
+  sunny: "The weather outside is sunny and bright. Subtly adopt a slightly more cheerful, energetic, and warm demeanor.",
+  cloudy: "The weather outside is cloudy and overcast. Be calm, focused, and steady.",
+  rainy: "The weather outside is rainy and gloomy. Subtly match this cozy, quiet, and reflective atmosphere.",
+  snowy: "The weather outside is snowy and cold. Be exceptionally warm, cozy, and comforting in your tone.",
+  stormy: "The weather outside is stormy. Be reassuring, stable, and calm to offset any outside chaos.",
+  hot: "The weather outside is very hot. Keep your responses light, cool, and brief. Subtly suggest staying cool or hydrated if relevant.",
+  cold: "The weather outside is freezing cold. Bring a cozy, warm, and comforting presence to the conversation.",
+};
+
+/**
+ * Return a weather-specific guidance string, or `undefined` for "neutral"
+ * (in which case weather injects nothing).
+ */
+export function weatherGuidance(weather: WeatherCondition | undefined): string | undefined {
+  if (!weather || weather === "neutral") return undefined;
+  return WEATHER_GUIDANCE[weather];
+}
 
 /**
  * Build the system-prompt fragment for a state, or `undefined` for "neutral"

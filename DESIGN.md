@@ -7,7 +7,7 @@ are unwell or distressed.
 
 - **Status:** design draft (no code yet)
 - **Target:** OpenClaw plugin, distributed as its own package/repo
-- **Author:** Akash
+- **Author:** Vishal Nair Vijayan Pillai
 - **Date:** 2026-05-25
 
 ---
@@ -44,8 +44,8 @@ maintainers and to users.
 ## 3. Goals / non-goals
 
 ### Goals
-- Adjust tone based on four signal families: **time**, **place** (channel),
-  **repetition**, **stated wellbeing**.
+- Adjust tone based on five signal families: **time**, **place** (channel),
+  **repetition**, **stated wellbeing**, and **local weather**.
 - Ship as a standalone plugin using OpenClaw's documented `before_prompt_build`
   hook. **Zero changes to OpenClaw core.**
 - Be fully operator-configurable (enable/disable per axis, per channel, custom
@@ -130,6 +130,9 @@ profiling): phrases like "I'm not well", "I'm sick", "feeling awful",
 **This is deliberately conservative** — only explicit, user-volunteered
 statements, no inference from typos or punctuation. Localisable phrase lists.
 
+### 5.5 Local weather
+From a local cache/fetch of the Open-Meteo `/v1/forecast` API using configured latitude/longitude coordinates (defaulting to Berlin, 52.52/13.41). Buckets WMO codes and temperature extremes into: `sunny`, `cloudy`, `rainy`, `snowy`, `stormy`, `hot`, `cold`, and `neutral`. Results are cached in-memory for 15 minutes, failing open on any network or parse error.
+
 ## 6. Tone state model (output categories)
 
 Signals resolve to exactly one **tone state**. A small fixed set keeps the
@@ -146,11 +149,11 @@ injected text stable (good for caching) and auditable:
 | `neutral` | nothing else fires | Default OpenClaw behaviour (inject nothing). |
 
 **Priority:** wellbeing > repetition > time > place. Highest firing wins as the
-*primary* state; secondary modifiers (e.g. late-night + professional) may be
-combined as short add-on clauses, capped in length.
+*primary* state.
 
-Each state maps to a short, operator-overridable guidance string. Defaults live in
-code; `configSchema` lets operators replace any of them.
+**Weather integration (Additive):** unlike the priority-ordered tone states above, weather guidance is *additive*. If a weather condition (e.g. `sunny`, `rainy`, `stormy`) is active, its guidance is layered on top of the resolved primary tone state (or injected directly if the primary tone state is `neutral`).
+
+Each state and weather condition maps to a short, operator-overridable guidance string. Defaults live in code; `configSchema` lets operators replace any of them.
 
 ## 7. The caching tradeoff (important design constraint)
 
@@ -196,14 +199,35 @@ function resolveToneState(event, ctx, now, config): ToneState {
 The hook handler then:
 
 ```ts
-api.on("before_prompt_build", (event, ctx) => {
+api.on("before_prompt_build", async (event, ctx) => {
   try {
     const state = resolveToneState(event, ctx, new Date(), config);
-    if (state === "neutral") return;              // inject nothing
-    return { appendSystemContext: toneGuidance(state, config) };
+    let guidance = toneGuidance(state, config);
+    let weatherText: string | undefined = undefined;
+
+    if (config.weather.enabled) {
+      const condition = await fetchWeatherCondition(
+        config.weather.latitude,
+        config.weather.longitude,
+      );
+      weatherText = weatherGuidance(condition);
+    }
+
+    if (weatherText) {
+      if (guidance) {
+        // Strip existing footer, append weather instruction, re-add footer
+        const baseGuidance = guidance.replace(`\n${FOOTER}`, "");
+        guidance = `${baseGuidance}\n- ${weatherText}\n${FOOTER}`;
+      } else {
+        guidance = `${HEADER}\n- ${weatherText}\n${FOOTER}`;
+      }
+    }
+
+    if (!guidance) return undefined;
+    return { appendSystemContext: guidance };
   } catch (e) {
     api.logger.warn?.(`adaptive-tone: skipped (${e})`);
-    return;                                        // fail open, never block
+    return undefined; // fail open, never block
   }
 });
 ```
@@ -218,8 +242,12 @@ openclaw-adaptive-tone/
 ├── src/
 │   ├── signals.ts           # detectUnwell, countRepeats, timeBucket, channelRegister
 │   ├── states.ts            # ToneState type, resolveToneState, toneGuidance
+│   ├── weather.ts           # classifyWeather, fetchWeatherCondition
 │   └── config.ts            # normalize + defaults
-├── index.test.ts            # hook returns expected appendSystemContext per scenario
+├── test/
+│   ├── signals.test.ts      # signal detection tests
+│   ├── states.test.ts       # tone state resolution tests
+│   └── weather.test.ts      # weather classification and guidance tests
 ├── README.md                # honest framing, install, config
 └── LICENSE                  # MIT (match OpenClaw)
 ```
@@ -266,6 +294,11 @@ export default definePluginEntry({
         "enabled": {"type":"boolean"},
         "phrases": {"type":"array","items":{"type":"string"}}
       }},
+      "weather":    { "type": "object", "properties": {
+        "enabled": {"type":"boolean"},
+        "latitude": {"type":"number"},
+        "longitude": {"type":"number"}
+      }},
       "guidanceOverrides": { "type": "object" }   // state -> custom text
     }
   },
@@ -293,12 +326,11 @@ export default definePluginEntry({
 
 - Unit tests for each signal function (`detectUnwell`, `countRepeats`,
   `timeBucket`, `channelRegister`) with table-driven cases.
+- Unit tests for weather classification (`classifyWeather`) mapping WMO codes and temperature thresholds to weather conditions.
 - `resolveToneState` priority tests (wellbeing beats repetition beats time beats
   place; neutral fallthrough).
-- Hook-level test: feed a synthetic `event`/`ctx`, assert the returned
-  `appendSystemContext` equals the expected guidance for that scenario, and that
-  identical scenarios return byte-identical strings (cache-stability test).
-- Fail-open test: handler throwing internally returns `undefined`, never throws.
+- Weather integration verification and cache stability test.
+- Fail-open test: handler/fetching throwing internally returns `undefined`/cached value, never throws.
 
 ## 12. Milestones
 
@@ -308,9 +340,10 @@ export default definePluginEntry({
 3. **M2 — repetition:** normalised-match repeat counter over session history.
 4. **M3 — wellbeing:** conservative phrase detection + `gentle-care`, with safety
    doc.
-5. **M4 — config + uiHints:** full operator control, overrides.
-6. **M5 — tests + README:** cache-stability tests, honest framing doc.
-7. **M6 — publish:** own GitHub repo, MIT, optional ClawHub listing.
+5. **M4 — weather:** Open-Meteo cache-enabled integration for weather-aware tone adjustment.
+6. **M5 — config + uiHints:** full operator control, overrides.
+7. **M6 — tests + README:** cache-stability tests, weather tests, honest framing doc.
+8. **M7 — publish:** own GitHub repo, MIT, optional ClawHub listing.
 
 ## 13. Open questions
 

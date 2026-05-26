@@ -43,6 +43,11 @@ export interface AdaptiveToneConfig {
     /** Lower-cased phrases that, if present in the user message, flag distress. */
     phrases: string[];
   };
+  weather: {
+    enabled: boolean;
+    latitude: number;
+    longitude: number;
+  };
   /** Optional per-state overrides of the injected guidance text. */
   guidanceOverrides: Partial<Record<ToneState, string>>;
 }
@@ -95,6 +100,7 @@ const DEFAULTS: AdaptiveToneConfig = {
   },
   repetition: { enabled: true, windowTurns: 6, similarityThreshold: 0.8 },
   wellbeing: { enabled: true, phrases: DEFAULT_WELLBEING_PHRASES },
+  weather: { enabled: true, latitude: 52.52, longitude: 13.41 },
   guidanceOverrides: {},
 };
 
@@ -134,6 +140,7 @@ export function normalizeConfig(raw: unknown): AdaptiveToneConfig {
   const place = asObject(root.place);
   const repetition = asObject(root.repetition);
   const wellbeing = asObject(root.wellbeing);
+  const weather = asObject(root.weather);
   const overrides = asObject(root.guidanceOverrides);
 
   return {
@@ -167,6 +174,11 @@ export function normalizeConfig(raw: unknown): AdaptiveToneConfig {
       phrases: asStringArray(wellbeing.phrases, DEFAULTS.wellbeing.phrases).map((s) =>
         s.toLowerCase(),
       ),
+    },
+    weather: {
+      enabled: asBool(weather.enabled, DEFAULTS.weather.enabled),
+      latitude: asNumber(weather.latitude, DEFAULTS.weather.latitude, -90, 90),
+      longitude: asNumber(weather.longitude, DEFAULTS.weather.longitude, -180, 180),
     },
     guidanceOverrides: Object.fromEntries(
       Object.entries(overrides).filter(([, v]) => typeof v === "string"),

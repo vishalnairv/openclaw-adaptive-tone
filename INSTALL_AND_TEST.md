@@ -174,7 +174,7 @@ cd /path/to/openclaw-adaptive-tone      # Windows: cd C:\path\to\openclaw-adapti
 ```bash
 npm install        # pulls the OpenClaw SDK so the next two commands can run
 npm run typecheck  # compiles index.ts against the real SDK
-npm test           # runs the 25 unit tests for the tone logic
+npm test           # runs the 50 unit tests for the tone and weather logic
 ```
 
 All three should succeed. (If you skip these, installation still works — they're
@@ -245,7 +245,8 @@ Or edit `~/.openclaw/openclaw.json` directly:
             "casualChannels": ["whatsapp", "telegram"]
           },
           "repetition": { "enabled": true, "windowTurns": 6 },
-          "wellbeing": { "enabled": true }
+          "wellbeing": { "enabled": true },
+          "weather": { "enabled": true, "latitude": 52.52, "longitude": 13.41 }
         }
       }
     }
@@ -278,6 +279,7 @@ Watch Terminal 1 for lines like `adaptive-tone: state=gentle-care (+412 chars)`.
 | B | Send `how do I reset my password` **3 times in a row** | `patient-light` then `patient-repeat` | More patient; re-explained differently |
 | C | (see timezone trick below) | `quiet-latenight` | Calmer, more concise |
 | D | (needs a connected channel — see note) | `professional` / `casual` | Formal vs relaxed |
+| E | Send any query with weather enabled | Active state + Weather guidance | Subtle tone adjustment (e.g. cozy/reflective on rainy days, bright/cheerful on sunny days) |
 
 **Test C without waiting until night** — temporarily set the timezone to a region
 where it's *currently* late at night, restart, and send any message:
